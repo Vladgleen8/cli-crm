@@ -1,7 +1,9 @@
 package ru.mpbank.crm.service.exception;
 
+import lombok.Getter;
 import ru.mpbank.crm.domain.Contact;
 
+@Getter
 public class DuplicateContactException extends RuntimeException {
     private final Contact existingContact;
 
@@ -10,7 +12,9 @@ public class DuplicateContactException extends RuntimeException {
         this.existingContact = existingContact;
     }
 
-    public Contact getExistingContact() {
-        return existingContact;
+    public DuplicateContactException(String message) {
+        super(message);
+        this.existingContact = null;
     }
+
 }

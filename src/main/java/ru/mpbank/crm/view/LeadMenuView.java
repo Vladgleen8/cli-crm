@@ -4,8 +4,6 @@ import ru.mpbank.crm.domain.Contact;
 import ru.mpbank.crm.domain.Lead;
 import ru.mpbank.crm.domain.LeadSource;
 import ru.mpbank.crm.service.LeadService;
-import ru.mpbank.crm.service.dto.CreateLeadResult;
-import ru.mpbank.crm.service.exception.DuplicateContactException;
 
 import java.util.Optional;
 import java.util.Scanner;
@@ -21,10 +19,6 @@ public class LeadMenuView {
 
     public void run() {
         while (true) {
-            if (!scanner.hasNextLine()) {
-                System.out.println("До свидания");
-                break;
-            }
             printMenu();
             String line = scanner.nextLine().trim();
             if (line.isEmpty()) {
@@ -64,30 +58,32 @@ public class LeadMenuView {
 
     private void createLead() {
         String title = readNonEmpty("Название лида: ");
-        String source = readNonEmpty("Источник лида: ");
+        LeadSource source = readLeadSource();
         String firstName = readNonEmpty("Имя контакта: ");
         String lastName = readNonEmpty("Фамилия контакта: ");
         String email = readNullableLine("Email контакта (можно пусто): ");
         String phone = readNullableLine("Телефон контакта (можно пусто): ");
 
-        try {
-            Lead lead = leadService.create(title, source, firstName, lastName, email, phone);
-            System.out.println("Лид создан: " + lead.getId() + ", статус NEW");
-        } catch (DuplicateContactException ex) {
-            Contact c = ex.getExistingContact();
-            String emailStr = c.getEmail() == null ? "" : c.getEmail();
-            System.out.printf("Найден существующий контакт %s %s, %s — связать лид с ним? [y/n]%n",
-                    c.getFirstName(), c.getLastName(), emailStr);
-            String ans = scanner.nextLine().trim().toLowerCase();
-            if (ans.equals("y") || ans.equals("yes")) {
-                Lead lead = leadService.createWithExistingContact(title, source, c);
-                System.out.println("Лид создан: " + lead.getId() + ", статус NEW");
+        if (email == null && phone == null) {
+            System.out.println("Email или телефон должны быть заполнены");
+            email = readNullableLine("Email контакта (можно пусто): ");
+            phone = readNullableLine("Телефон контакта (можно пусто): ");
+        }
+
+        Optional<Contact> contact = leadService.findDuplicate(email, phone);
+        if (contact.isPresent()) {
+            System.out.println("Найден существующий контакт" + contact.get().getFirstName() + " " + contact.get().getLastName() + "связать лид с ним?");
+            System.out.println("y / n");
+            String ans = scanner.nextLine().trim();
+            if (ans.equalsIgnoreCase("y")) {
+                leadService.createWithExistingContact(title, source, firstName, lastName, email, phone);
+                System.out.println("Лид добавлен");
             } else {
-                Lead lead = leadService.createWithNewContact(title, source, firstName, lastName, email, phone);
-                System.out.println("Лид создан: " + lead.getId() + ", статус NEW");
+                System.out.println("Это другой человек? Укажите другие email/телефон");
             }
-        } catch (IllegalArgumentException e) {
-            System.out.println("Поле: " + e.getMessage());
+        } else {
+            leadService.createWithNewContact(title, source, firstName, lastName, email, phone);
+            System.out.println("Лид добавлен");
         }
 
     }
@@ -166,7 +162,7 @@ public class LeadMenuView {
                 System.out.println("До свидания");
                 System.exit(0);
             }
-            String s = scanner.nextLine().trim();
+            String s = scanner.nextLine().trim().toUpperCase();
             try {
                 return LeadSource.valueOf(s);
             } catch (Exception e) {

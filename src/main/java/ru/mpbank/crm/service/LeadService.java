@@ -5,10 +5,7 @@ import ru.mpbank.crm.domain.Lead;
 import ru.mpbank.crm.domain.LeadSource;
 import ru.mpbank.crm.domain.LeadStatus;
 import ru.mpbank.crm.repository.ContactRepository;
-import ru.mpbank.crm.repository.InMemoryContactRepository;
 import ru.mpbank.crm.repository.LeadRepository;
-import ru.mpbank.crm.service.dto.CreateLeadResult;
-import ru.mpbank.crm.service.exception.DuplicateContactException;
 
 import java.time.Instant;
 import java.util.List;
@@ -25,61 +22,36 @@ public class LeadService {
         this.contactRepository = contactRepository;
     }
 
-    public Lead create(String title,
-                                        String source,
-                                        String firstName,
-                                        String lastName,
-                                        String email,
-                                        String phone) {
-        if (email != null) {
-            Optional<Contact> foundContactByEmail = contactRepository.findByEmail(email);
-            if (foundContactByEmail.isPresent()) {
-                throw new DuplicateContactException(foundContactByEmail.get());
-            } else {
-                contactRepository.save(foundContactByEmail.get());
-            }
-        }
+    public Optional<Contact> findDuplicate(
+                       String email, String phone) {
+        return contactRepository.findDuplicate(email, phone);
+    }
 
-        if (phone != null) {
-            Optional<Contact> foundContactByPhone = contactRepository.findByPhone(phone);
-            if (foundContactByPhone.isPresent()) {
-                throw new DuplicateContactException(foundContactByPhone.get());
-            }  else {
-                contactRepository.save(foundContactByPhone.get());
-            }
-        }
-
-        LeadSource leadSource = LeadSource.fromString(source);
-        Contact contact = Contact.builder()
-                .id(UUID.randomUUID())
-                .firstName(firstName)
-                .lastName(lastName)
-                .email(email)
-                .phone(phone)
-                .build();
-
-        contact = contactRepository.save(contact);
+    public void createWithExistingContact(String title, LeadSource source,
+                                          String firstName, String lastName,
+                                          String email, String phone) {
+        Optional<Contact> existing = contactRepository.findDuplicate(email, phone);
 
         Lead lead = Lead.builder()
                 .id(UUID.randomUUID())
                 .title(title)
-                .source(leadSource)
+                .source(source)
                 .status(LeadStatus.NEW)
-                .contact(contact)
+                .contact(existing.get())
                 .createdAt(Instant.now())
                 .build();
-        return leadRepository.save(lead);
+        leadRepository.save(lead);
     }
 
-    public Lead createWithNewContact(String title, LeadSource source,
+    public void createWithNewContact(String title, LeadSource source,
                                      String firstName, String lastName,
                                      String email, String phone) {
         Contact contact = Contact.builder()
                 .id(UUID.randomUUID())
                 .firstName(firstName)
                 .lastName(lastName)
-                .email(email)
-                .phone(phone)
+                .email(email == null || email.isBlank() ? null : email.trim())
+                .phone(phone == null || phone.isBlank() ? null : phone.trim())
                 .build();
 
         contact = contactRepository.save(contact);
@@ -92,14 +64,7 @@ public class LeadService {
                 .contact(contact)
                 .createdAt(Instant.now())
                 .build();
-        return leadRepository.save(lead);
-    }
-
-
-    public Lead createWithExistingContact(String title, LeadSource source,
-                                     String firstName, String lastName,
-                                     String email, String phone) {
-
+        leadRepository.save(lead);
     }
 
     public Optional<Lead> findById(UUID id) {
