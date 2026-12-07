@@ -10,6 +10,12 @@ repositories {
     mavenCentral()
 }
 
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
 val junitVersion = "6.1.3"
 val assertjVersion = "3.27.7"
 val lombokVersion = "1.18.48"
@@ -44,4 +50,10 @@ application {
 
 tasks.named<JavaExec>("run") {
     standardInput = System.`in`
+}
+
+tasks.jar {
+    manifest {
+        attributes["Main-Class"] = "ru.mpbank.crm.app.Main"
+    }
 }
