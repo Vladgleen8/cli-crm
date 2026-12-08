@@ -6,6 +6,7 @@ import ru.mpbank.crm.domain.LeadSource;
 import ru.mpbank.crm.domain.LeadStatus;
 import ru.mpbank.crm.repository.ContactRepository;
 import ru.mpbank.crm.repository.LeadRepository;
+import ru.mpbank.crm.util.ContactKeyNormalizer;
 
 import java.time.Instant;
 import java.util.List;
@@ -22,15 +23,20 @@ public class LeadService {
         this.contactRepository = contactRepository;
     }
 
-    public Optional<Contact> findDuplicate(
-                       String email, String phone) {
+    public Optional<Contact> findDuplicate(String email, String phone) {
         return contactRepository.findDuplicate(email, phone);
     }
 
-    public void createWithExistingContact(String title, LeadSource source,
+    public Lead createWithExistingContact(String title, LeadSource source,
                                           String firstName, String lastName,
                                           String email, String phone) {
-        Optional<Contact> existing = contactRepository.findDuplicate(email, phone);
+        String effEmail = ContactKeyNormalizer.normalizeEmail(email);
+        String effPhone = ContactKeyNormalizer.normalizePhoneNumberOrNull(phone);
+        validateContactKeys(effEmail, effPhone);
+        Optional<Contact> existing = contactRepository.findDuplicate(effEmail, effPhone);
+        if (existing.isEmpty()) {
+            throw new IllegalArgumentException("Email или телефон должны быть заполнены");
+        }
 
         Lead lead = Lead.builder()
                 .id(UUID.randomUUID())
@@ -40,18 +46,22 @@ public class LeadService {
                 .contact(existing.get())
                 .createdAt(Instant.now())
                 .build();
-        leadRepository.save(lead);
+        return leadRepository.save(lead);
     }
 
-    public void createWithNewContact(String title, LeadSource source,
+    public Lead createWithNewContact(String title, LeadSource source,
                                      String firstName, String lastName,
                                      String email, String phone) {
+        String effEmail = ContactKeyNormalizer.normalizeEmail(email);
+        String effPhone = ContactKeyNormalizer.normalizePhoneNumberOrNull(phone);
+        validateContactKeys(effEmail, effPhone);
+
         Contact contact = Contact.builder()
                 .id(UUID.randomUUID())
                 .firstName(firstName)
                 .lastName(lastName)
-                .email(email == null || email.isBlank() ? null : email.trim())
-                .phone(phone == null || phone.isBlank() ? null : phone.trim())
+                .email(effEmail)
+                .phone(effPhone)
                 .build();
 
         contact = contactRepository.save(contact);
@@ -64,7 +74,13 @@ public class LeadService {
                 .contact(contact)
                 .createdAt(Instant.now())
                 .build();
-        leadRepository.save(lead);
+        return leadRepository.save(lead);
+    }
+
+    private void validateContactKeys(String effEmail, String effPhone) {
+        if (effEmail == null && effPhone == null) {
+            throw new IllegalArgumentException("Email или телефон должны быть заполнены");
+        }
     }
 
     public Optional<Lead> findById(UUID id) {

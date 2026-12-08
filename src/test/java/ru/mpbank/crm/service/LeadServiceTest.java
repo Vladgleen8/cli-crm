@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DisplayName("Тестирование LeadService")
 public class LeadServiceTest {
@@ -156,5 +157,32 @@ public class LeadServiceTest {
 
         boolean deleted = service.delete(UUID.randomUUID());
         assertThat(deleted).isFalse();
+    }
+
+    @Test
+    @DisplayName("createWithNewContact: без email и телефона -> IllegalArgumentException")
+    void createWithNewContact_whenNoEmailAndNoPhone_thenIllegalArgumentException() {
+        InMemoryContactRepository contactRepo = new InMemoryContactRepository();
+        InMemoryLeadRepository leadRepo = new InMemoryLeadRepository();
+        LeadService service = new LeadService(leadRepo, contactRepo);
+
+        assertThatThrownBy(() -> service.createWithNewContact("Лид", LeadSource.WEBSITE, "A", "B", null, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Email или телефон должны быть заполнены");
+
+        assertThat(contactRepo.findAll()).isEmpty();
+        assertThat(leadRepo.findAll()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("createWithExistingContact: без email и телефона -> IllegalArgumentException")
+    void createWithExistingContact_whenNoEmailAndNoPhone_thenIllegalArgumentException() {
+        InMemoryContactRepository contactRepo = new InMemoryContactRepository();
+        InMemoryLeadRepository leadRepo = new InMemoryLeadRepository();
+        LeadService service = new LeadService(leadRepo, contactRepo);
+
+        assertThatThrownBy(() -> service.createWithExistingContact("Лид", LeadSource.WEBSITE, "A", "B", null, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Email или телефон должны быть заполнены");
     }
 }
