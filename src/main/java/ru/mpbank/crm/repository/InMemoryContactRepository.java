@@ -2,6 +2,7 @@ package ru.mpbank.crm.repository;
 
 import ru.mpbank.crm.domain.Contact;
 import ru.mpbank.crm.service.exception.DuplicateContactException;
+import ru.mpbank.crm.util.ContactKeyNormalizer;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -19,16 +20,14 @@ public class InMemoryContactRepository implements ContactRepository {
 
     @Override
     public Contact save(Contact contact) {
-        String emailKey = normalizeEmail(contact.getEmail());
-        String phoneKey = normalizePhoneNumberOrNull(contact.getPhone());
+        String emailKey = ContactKeyNormalizer.normalizeEmail(contact.getEmail());
+        String phoneKey = ContactKeyNormalizer.normalizePhoneNumberOrNull(contact.getPhone());
 
-        // Если дубль уже есть — возвращаем существующий (upsert)
         Optional<Contact> existing = findDuplicate(contact.getEmail(), contact.getPhone());
         if (existing.isPresent()) {
-            return existing.get();
+            throw new IllegalArgumentException("Такой контакт уже есть");
         }
 
-        // Иначе сохраняем новый
         storage.put(contact.getId(), contact);
         putIndexes(contact, emailKey, phoneKey);
         return contact;
@@ -36,8 +35,8 @@ public class InMemoryContactRepository implements ContactRepository {
 
     @Override
     public Optional<Contact> findDuplicate(String email, String phone) {
-        String emailKey = normalizeEmail(email);
-        String phoneKey = normalizePhoneNumberOrNull(phone);
+        String emailKey = ContactKeyNormalizer.normalizeEmail(email);
+        String phoneKey = ContactKeyNormalizer.normalizePhoneNumberOrNull(phone);
 
         Optional<Contact> byEmailOpt = findByKey(byEmail, emailKey);
         if (byEmailOpt.isPresent()) {
@@ -68,50 +67,17 @@ public class InMemoryContactRepository implements ContactRepository {
             throw new IllegalArgumentException("Contact not found: " + contact.getId());
         }
 
-        String newEmailKey = normalizeEmail(contact.getEmail());
-        String newPhoneKey = normalizePhoneNumberOrNull(contact.getPhone());
+        String newEmailKey = ContactKeyNormalizer.normalizeEmail(contact.getEmail());
+        String newPhoneKey = ContactKeyNormalizer.normalizePhoneNumberOrNull(contact.getPhone());
 
-        // Проверяем, что новые email/телефон не заняты ДРУГИМ контактом
         assertNotOwnedByOther(findByKey(byEmail, newEmailKey), contact.getId(), "Email");
         assertNotOwnedByOther(findByKey(byPhone, newPhoneKey), contact.getId(), "Телефон");
 
-        // Обновляем storage и индексы
         removeIndexes(old);
         storage.put(contact.getId(), contact);
         putIndexes(contact, newEmailKey, newPhoneKey);
         return contact;
     }
-
-    // ======================= Нормализация =======================
-
-    private String normalizeEmail(String rawEmail) {
-        if (rawEmail == null) {
-            return null;
-        }
-        String trimmed = rawEmail.trim().toLowerCase();
-        return trimmed.isEmpty() ? null : trimmed;
-    }
-
-    private String normalizePhoneNumberOrNull(String rawPhoneNumber) {
-        if (rawPhoneNumber == null) {
-            return null;
-        }
-        String digits = rawPhoneNumber.replaceAll("\\D", "");
-        if (digits.isEmpty()) {
-            return null;
-        }
-        if (digits.length() == 11 && digits.startsWith("8")) {
-            digits = "7" + digits.substring(1);
-        } else if (digits.length() == 10) {
-            digits = "7" + digits;
-        }
-        if (digits.length() != 11 || !digits.startsWith("7")) {
-            return null;
-        }
-        return "+" + digits;
-    }
-
-    // ======================= Внутренние помощники =======================
 
     private Optional<Contact> findByKey(Map<String, Contact> index, String key) {
         if (key == null) {
@@ -130,11 +96,11 @@ public class InMemoryContactRepository implements ContactRepository {
     }
 
     private void removeIndexes(Contact contact) {
-        String emailKey = normalizeEmail(contact.getEmail());
+        String emailKey = ContactKeyNormalizer.normalizeEmail(contact.getEmail());
         if (emailKey != null) {
             byEmail.remove(emailKey);
         }
-        String phoneKey = normalizePhoneNumberOrNull(contact.getPhone());
+        String phoneKey = ContactKeyNormalizer.normalizePhoneNumberOrNull(contact.getPhone());
         if (phoneKey != null) {
             byPhone.remove(phoneKey);
         }

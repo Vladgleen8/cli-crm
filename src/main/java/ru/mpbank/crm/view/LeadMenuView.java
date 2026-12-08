@@ -18,7 +18,7 @@ public class LeadMenuView {
     }
 
     public void run() {
-        while (true) {
+        while (scanner.hasNextLine()) {
             printMenu();
             String line = scanner.nextLine().trim();
             if (line.isEmpty()) {
@@ -64,35 +64,70 @@ public class LeadMenuView {
         String email = readNullableLine("Email контакта (можно пусто): ");
         String phone = readNullableLine("Телефон контакта (можно пусто): ");
 
-        if (email == null && phone == null) {
-            System.out.println("Email или телефон должны быть заполнены");
-            email = readNullableLine("Email контакта (можно пусто): ");
-            phone = readNullableLine("Телефон контакта (можно пусто): ");
-        }
-
         Optional<Contact> contact = leadService.findDuplicate(email, phone);
         if (contact.isPresent()) {
-            System.out.println("Найден существующий контакт" + contact.get().getFirstName() + " " + contact.get().getLastName() + "связать лид с ним?");
-            System.out.println("y / n");
-            String ans = scanner.nextLine().trim();
-            if (ans.equalsIgnoreCase("y")) {
-                leadService.createWithExistingContact(title, source, firstName, lastName, email, phone);
-                System.out.println("Лид добавлен");
-            } else {
-                System.out.println("Это другой человек? Укажите другие email/телефон");
+            Contact c = contact.get();
+            String emailPart = c.getEmail() == null ? "" : ", " + c.getEmail();
+            System.out.println("Найден существующий контакт " + c.getFirstName() + " " + c.getLastName() + emailPart
+                    + " — связать лид с ним? [y/n, 0 — отмена]");
+            if (!scanner.hasNextLine()) {
+                System.out.println("До свидания");
+                return;
             }
-        } else {
-            leadService.createWithNewContact(title, source, firstName, lastName, email, phone);
-            System.out.println("Лид добавлен");
+            String ans = scanner.nextLine().trim();
+            if ("0".equals(ans)) {
+                return;
+            }
+            if (ans.equalsIgnoreCase("y")) {
+                try {
+                    Lead lead = leadService.createWithExistingContact(title, source, firstName, lastName, email, phone);
+                    System.out.println("Лид создан: " + lead.getId() + ", статус " + lead.getStatus());
+                } catch (IllegalArgumentException e) {
+                    System.out.println(e.getMessage());
+                }
+                return;
+            }
+            while (true) {
+                System.out.println("Это другой человек? Укажите другие email/телефон");
+                email = readNullableLine("Email контакта (можно пусто): ");
+                phone = readNullableLine("Телефон контакта (можно пусто): ");
+                contact = leadService.findDuplicate(email, phone);
+                if (contact.isEmpty()) {
+                    break;
+                }
+                Contact c2 = contact.get();
+                String emailPart2 = c2.getEmail() == null ? "" : ", " + c2.getEmail();
+                System.out.println("Найден существующий контакт " + c2.getFirstName() + " " + c2.getLastName() + emailPart2
+                        + " — связать лид с ним? [y/n, 0 — отмена]");
+                String ans2 = scanner.nextLine().trim();
+                if ("0".equals(ans2)) {
+                    return;
+                }
+                if (ans2.equalsIgnoreCase("y")) {
+                    try {
+                        Lead lead = leadService.createWithExistingContact(title, source, firstName, lastName, email, phone);
+                        System.out.println("Лид создан: " + lead.getId() + ", статус " + lead.getStatus());
+                    } catch (IllegalArgumentException e) {
+                        System.out.println(e.getMessage());
+                    }
+                    return;
+                }
+            }
         }
 
+        try {
+            Lead lead = leadService.createWithNewContact(title, source, firstName, lastName, email, phone);
+            System.out.println("Лид создан: " + lead.getId() + ", статус " + lead.getStatus());
+        } catch (IllegalArgumentException e) {
+            System.out.println(e.getMessage());
+        }
     }
 
     private void findLeadById() {
         System.out.print("ID лида: ");
         if (!scanner.hasNextLine()) {
             System.out.println("До свидания");
-            System.exit(0);
+            return;
         }
         String idStr = scanner.nextLine().trim();
         UUID id = parseUuid(idStr);
@@ -111,7 +146,9 @@ public class LeadMenuView {
         System.out.println("status: " + lead.getStatus());
         if (lead.getContact() != null) {
             Contact c = lead.getContact();
-            System.out.println("contact: " + c.getFirstName() + " " + c.getLastName() + ", " + (c.getEmail() == null ? "" : c.getEmail()) + ", " + (c.getPhone() == null ? "" : c.getPhone()));
+            System.out.println("contact: " + c.getFirstName() + " " + c.getLastName() + ", "
+                    + (c.getEmail() == null ? "" : c.getEmail()) + ", "
+                    + (c.getPhone() == null ? "" : c.getPhone()));
         }
     }
 
@@ -131,7 +168,7 @@ public class LeadMenuView {
         System.out.print("ID лида: ");
         if (!scanner.hasNextLine()) {
             System.out.println("До свидания");
-            System.exit(0);
+            return;
         }
         String idStr = scanner.nextLine().trim();
         UUID id = parseUuid(idStr);
@@ -140,7 +177,7 @@ public class LeadMenuView {
         }
         boolean removed = leadService.delete(id);
         if (removed) {
-            System.out.println("Лид удалён");
+            System.out.println("Лид " + id + " удалён");
         } else {
             System.out.println("Лид с ID " + id + " не найден");
         }
@@ -160,7 +197,7 @@ public class LeadMenuView {
             System.out.print("Источник (WEBSITE/CALL/PARTNER/REFERRAL): ");
             if (!scanner.hasNextLine()) {
                 System.out.println("До свидания");
-                System.exit(0);
+                return null;
             }
             String s = scanner.nextLine().trim().toUpperCase();
             try {
@@ -176,7 +213,7 @@ public class LeadMenuView {
             System.out.print(prompt);
             if (!scanner.hasNextLine()) {
                 System.out.println("До свидания");
-                System.exit(0);
+                return null;
             }
             String s = scanner.nextLine().trim();
             if (!s.isEmpty()) {
@@ -190,7 +227,7 @@ public class LeadMenuView {
         System.out.print(prompt);
         if (!scanner.hasNextLine()) {
             System.out.println("До свидания");
-            System.exit(0);
+            return null;
         }
         String s = scanner.nextLine().trim();
         return s.isEmpty() ? null : s;
