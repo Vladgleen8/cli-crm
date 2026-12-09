@@ -34,9 +34,6 @@ public class LeadService {
         String effPhone = ContactKeyNormalizer.normalizePhoneNumberOrNull(phone);
         validateContactKeys(effEmail, effPhone);
         Optional<Contact> existing = contactRepository.findDuplicate(effEmail, effPhone);
-        if (existing.isEmpty()) {
-            throw new IllegalArgumentException("Email или телефон должны быть заполнены");
-        }
 
         Lead lead = Lead.builder()
                 .id(UUID.randomUUID())
@@ -79,7 +76,7 @@ public class LeadService {
 
     private void validateContactKeys(String effEmail, String effPhone) {
         if (effEmail == null && effPhone == null) {
-            throw new IllegalArgumentException("Email или телефон должны быть заполнены");
+            throw new IllegalArgumentException("email: должен быть заполнен, Телефон: должен быть заполнен");
         }
     }
 

@@ -168,7 +168,7 @@ public class LeadServiceTest {
 
         assertThatThrownBy(() -> service.createWithNewContact("Лид", LeadSource.WEBSITE, "A", "B", null, null))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Email или телефон должны быть заполнены");
+                .hasMessage("email: должен быть заполнен, Телефон: должен быть заполнен");
 
         assertThat(contactRepo.findAll()).isEmpty();
         assertThat(leadRepo.findAll()).isEmpty();
@@ -183,6 +183,65 @@ public class LeadServiceTest {
 
         assertThatThrownBy(() -> service.createWithExistingContact("Лид", LeadSource.WEBSITE, "A", "B", null, null))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Email или телефон должны быть заполнены");
+                .hasMessage("email: должен быть заполнен, Телефон: должен быть заполнен");
+    }
+
+    @Test
+    @DisplayName("дедуп: найден дубль по email, отказ от привязки -> другие ключи -> создаётся новый контакт")
+    void dedup_foundThenRefuseThenOtherKeys_createsNewContact() {
+        InMemoryContactRepository contactRepo = new InMemoryContactRepository();
+        InMemoryLeadRepository leadRepo = new InMemoryLeadRepository();
+        LeadService service = new LeadService(leadRepo, contactRepo);
+
+        Contact existing = contactRepo.save(Contact.builder()
+                .id(UUID.randomUUID())
+                .firstName("Old")
+                .lastName("Contact")
+                .email("dup@example.com")
+                .phone("+79990000001")
+                .build());
+
+        Optional<Contact> duplicate = service.findDuplicate("dup@example.com", null);
+        assertThat(duplicate).isPresent();
+        assertThat(duplicate.get().getId()).isEqualTo(existing.getId());
+
+        // отказ от привязки: создаём лид с другими ключами -> должен создаться новый контакт
+        Lead lead = service.createWithNewContact("Новый лид", LeadSource.WEBSITE,
+                "New", "Person", "other@example.com", "+79990000002");
+
+        assertThat(contactRepo.findAll()).hasSize(2);
+        assertThat(lead.getStatus()).isEqualTo(LeadStatus.NEW);
+        assertThat(lead.getContact().getId()).isNotEqualTo(existing.getId());
+        assertThat(lead.getContact().getEmail()).isEqualTo("other@example.com");
+        assertThat(lead.getContact().getPhone()).isEqualTo("+79990000002");
+        assertThat(contactRepo.findById(existing.getId())).isPresent();
+    }
+
+    @Test
+    @DisplayName("дедуп: найден дубль по телефону, отказ от привязки -> ввод только другого email -> создаётся новый контакт")
+    void dedup_foundByPhoneThenRefuseThenOtherEmail_createsNewContact() {
+        InMemoryContactRepository contactRepo = new InMemoryContactRepository();
+        InMemoryLeadRepository leadRepo = new InMemoryLeadRepository();
+        LeadService service = new LeadService(leadRepo, contactRepo);
+
+        Contact existing = contactRepo.save(Contact.builder()
+                .id(UUID.randomUUID())
+                .firstName("Old")
+                .lastName("Contact")
+                .email(null)
+                .phone("+79990000001")
+                .build());
+
+        Optional<Contact> duplicate = service.findDuplicate(null, "89990000001");
+        assertThat(duplicate).isPresent();
+
+        // отказ от привязки: другие ключи (другой email, телефон не указан)
+        Lead lead = service.createWithNewContact("Лид другой", LeadSource.CALL,
+                "Another", "Person", "fresh@example.com", "   ");
+
+        assertThat(contactRepo.findAll()).hasSize(2);
+        assertThat(lead.getContact().getId()).isNotEqualTo(existing.getId());
+        assertThat(lead.getContact().getEmail()).isEqualTo("fresh@example.com");
+        assertThat(lead.getContact().getPhone()).isNull();
     }
 }
