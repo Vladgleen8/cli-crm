@@ -1,7 +1,8 @@
 package ru.mpbank.crm.repository;
 
 import ru.mpbank.crm.domain.Contact;
-import ru.mpbank.crm.service.exception.DuplicateContactException;
+import ru.mpbank.crm.exception.ContactNotFoundException;
+import ru.mpbank.crm.exception.DuplicateContactException;
 import ru.mpbank.crm.util.ContactKeyNormalizer;
 
 import java.util.ArrayList;
@@ -25,7 +26,7 @@ public class InMemoryContactRepository implements ContactRepository {
 
         Optional<Contact> existing = findDuplicate(contact.getEmail(), contact.getPhone());
         if (existing.isPresent()) {
-            throw new IllegalArgumentException("Такой контакт уже есть");
+            throw new DuplicateContactException("Такой контакт уже есть");
         }
 
         storage.put(contact.getId(), contact);
@@ -64,7 +65,7 @@ public class InMemoryContactRepository implements ContactRepository {
     public Contact update(Contact contact) {
         Contact old = storage.get(contact.getId());
         if (old == null) {
-            throw new IllegalArgumentException("Contact not found: " + contact.getId());
+            throw new ContactNotFoundException("Contact not found: " + contact.getId());
         }
 
         String newEmailKey = ContactKeyNormalizer.normalizeEmail(contact.getEmail());

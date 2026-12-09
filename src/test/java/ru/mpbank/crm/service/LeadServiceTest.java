@@ -41,6 +41,26 @@ public class LeadServiceTest {
     }
 
     @Test
+    @DisplayName("findDuplicate: возвращает контакт при совпадении по email")
+    void findDuplicate_whenEmailInAnotherRegistry_thenReturnsContact() {
+        InMemoryContactRepository contactRepo = new InMemoryContactRepository();
+        InMemoryLeadRepository leadRepo = new InMemoryLeadRepository();
+        LeadService service = new LeadService(leadRepo, contactRepo);
+
+        Contact saved = contactRepo.save(Contact.builder()
+                .id(UUID.randomUUID())
+                .firstName("Ivan")
+                .lastName("Ivanov")
+                .email("test@example.com")
+                .phone(null)
+                .build());
+
+        Optional<Contact> found = service.findDuplicate("Test@example.com", null);
+        assertThat(found).isPresent();
+        assertThat(found.get().getId()).isEqualTo(saved.getId());
+    }
+
+    @Test
     @DisplayName("findDuplicate: возвращает контакт при совпадении по телефону")
     void findDuplicate_whenPhoneMatches_thenReturnsContact() {
         InMemoryContactRepository contactRepo = new InMemoryContactRepository();
@@ -121,7 +141,7 @@ public class LeadServiceTest {
                 .phone(null)
                 .build());
 
-        service.createWithExistingContact("Лид дубль", LeadSource.PARTNER, "Old", "Contact", "dup@example.com", null);
+        service.createWithExistingContact("Лид дубль", LeadSource.PARTNER,  "dup@example.com", null);
 
         assertThat(contactRepo.findAll()).hasSize(1);
         List<Lead> leads = leadRepo.findAll();
@@ -183,7 +203,7 @@ public class LeadServiceTest {
         InMemoryLeadRepository leadRepo = new InMemoryLeadRepository();
         LeadService service = new LeadService(leadRepo, contactRepo);
 
-        assertThatThrownBy(() -> service.createWithExistingContact("Лид", LeadSource.WEBSITE, "A", "B", null, null))
+        assertThatThrownBy(() -> service.createWithExistingContact("Лид", LeadSource.WEBSITE,  null, null))
                 .isInstanceOf(ValidationException.class)
                 .extracting(ex -> ((ValidationException) ex).reasons())
                 .isEqualTo(List.of("email или телефон: должен быть заполнен"));

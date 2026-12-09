@@ -18,36 +18,43 @@ public class LeadMenuView {
         this.leadService = leadService;
     }
 
+    private static class EofException extends RuntimeException {
+        EofException() { super(null, null, false, false); }
+    }
+
     public void run() {
-        while (true) {
-            printMenu();
-            if (!scanner.hasNextLine()) {
-                System.out.println("До свидания");
-                return;
-            }
-            String line = scanner.nextLine().trim();
-            if (line.isEmpty()) {
-                System.out.println("Введите номер пункта");
-                continue;
-            }
-            switch (line) {
-                case "1" -> createLead();
-                case "2" -> findLeadById();
-                case "3" -> listLeads();
-                case "4" -> deleteLead();
-                case "0" -> {
-                    System.out.println("До свидания");
-                    return;
+        try {
+            while (true) {
+                printMenu();
+                if (!scanner.hasNextLine()) {
+                    throw new EofException();
                 }
-                default -> {
-                    if (isNumeric(line)) {
-                        System.out.println("Неизвестный пункт меню");
-                    } else {
-                        System.out.println("Введите номер пункта");
+                String line = scanner.nextLine().trim();
+                if (line.isEmpty()) {
+                    System.out.println("Введите номер пункта");
+                    continue;
+                }
+                switch (line) {
+                    case "1" -> createLead();
+                    case "2" -> findLeadById();
+                    case "3" -> listLeads();
+                    case "4" -> deleteLead();
+                    case "0" -> {
+                        return;
+                    }
+                    default -> {
+                        if (isNumeric(line)) {
+                            System.out.println("Неизвестный пункт меню");
+                        } else {
+                            System.out.println("Введите номер пункта");
+                        }
                     }
                 }
             }
+        } catch (EofException e) {
+            e.printStackTrace();
         }
+        System.out.println("До свидания");
     }
 
     private void printMenu() {
@@ -76,16 +83,16 @@ public class LeadMenuView {
             System.out.println("Найден существующий контакт " + c.getFirstName() + " " + c.getLastName() + emailPart
                     + " — связать лид с ним? [y/n, 0 — отмена]");
             if (!scanner.hasNextLine()) {
-                System.out.println("До свидания");
-                return;
+                throw new EofException();
             }
+
             String ans = scanner.nextLine().trim();
             if ("0".equals(ans)) {
                 return;
             }
             if (ans.equalsIgnoreCase("y")) {
                 try {
-                    Lead lead = leadService.createWithExistingContact(title, source, firstName, lastName, email, phone);
+                    Lead lead = leadService.createWithExistingContact(title, source, email, phone);
                     System.out.println("Лид создан: " + lead.getId() + ", статус " + lead.getStatus());
                 } catch (CrmException e) {
                     System.out.println(e.getMessage());
@@ -105,16 +112,16 @@ public class LeadMenuView {
                 System.out.println("Найден существующий контакт " + c2.getFirstName() + " " + c2.getLastName() + emailPart2
                         + " — связать лид с ним? [y/n, 0 — отмена]");
                 if (!scanner.hasNextLine()) {
-                    System.out.println("До свидания");
-                    return;
+                    throw new EofException();
                 }
+
                 String ans2 = scanner.nextLine().trim();
                 if ("0".equals(ans2)) {
                     return;
                 }
                 if (ans2.equalsIgnoreCase("y")) {
                     try {
-                        Lead lead = leadService.createWithExistingContact(title, source, firstName, lastName, email, phone);
+                        Lead lead = leadService.createWithExistingContact(title, source, email, phone);
                         System.out.println("Лид создан: " + lead.getId() + ", статус " + lead.getStatus());
                     } catch (CrmException e) {
                         System.out.println(e.getMessage());
@@ -135,9 +142,9 @@ public class LeadMenuView {
     private void findLeadById() {
         System.out.print("ID лида: ");
         if (!scanner.hasNextLine()) {
-            System.out.println("До свидания");
-            return;
+            throw new EofException();
         }
+
         String idStr = scanner.nextLine().trim();
         UUID id = parseUuid(idStr);
         if (id == null) {
@@ -176,9 +183,9 @@ public class LeadMenuView {
     private void deleteLead() {
         System.out.print("ID лида: ");
         if (!scanner.hasNextLine()) {
-            System.out.println("До свидания");
-            return;
+            throw new EofException();
         }
+
         String idStr = scanner.nextLine().trim();
         UUID id = parseUuid(idStr);
         if (id == null) {
@@ -205,9 +212,9 @@ public class LeadMenuView {
         while (true) {
             System.out.print("Источник (WEBSITE/CALL/PARTNER/REFERRAL): ");
             if (!scanner.hasNextLine()) {
-                System.out.println("До свидания");
-                return null;
+                throw new EofException();
             }
+
             String s = scanner.nextLine().trim().toUpperCase();
             try {
                 return LeadSource.valueOf(s);
@@ -221,8 +228,7 @@ public class LeadMenuView {
         while (true) {
             System.out.print(prompt);
             if (!scanner.hasNextLine()) {
-                System.out.println("До свидания");
-                return null;
+                throw new EofException();
             }
             String s = scanner.nextLine().trim();
             if (!s.isEmpty()) {
@@ -235,9 +241,9 @@ public class LeadMenuView {
     private String readNullableLine(String prompt) {
         System.out.print(prompt);
         if (!scanner.hasNextLine()) {
-            System.out.println("До свидания");
-            return null;
+            throw new EofException();
         }
+
         String s = scanner.nextLine().trim();
         return s.isEmpty() ? null : s;
     }

@@ -4,6 +4,7 @@ import ru.mpbank.crm.domain.Contact;
 import ru.mpbank.crm.domain.Lead;
 import ru.mpbank.crm.domain.LeadSource;
 import ru.mpbank.crm.domain.LeadStatus;
+import ru.mpbank.crm.exception.ContactNotFoundException;
 import ru.mpbank.crm.exception.ValidationException;
 import ru.mpbank.crm.repository.ContactRepository;
 import ru.mpbank.crm.repository.LeadRepository;
@@ -29,7 +30,6 @@ public class LeadService {
     }
 
     public Lead createWithExistingContact(String title, LeadSource source,
-                                          String firstName, String lastName,
                                           String email, String phone) {
         String effEmail = ContactKeyNormalizer.normalizeEmail(email);
         String effPhone = ContactKeyNormalizer.normalizePhoneNumber(phone);
@@ -39,7 +39,7 @@ public class LeadService {
         validateContactKeys(effEmail, effPhone);
         Optional<Contact> existing = contactRepository.findDuplicate(effEmail, effPhone);
         if (existing.isEmpty()) {
-            throw new ValidationException(List.of("Контакт с таким email/телефон не найден"));
+            throw new ContactNotFoundException("Контакт с таким email/телефон не найден");
         }
 
         Lead lead = Lead.builder()
