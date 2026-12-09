@@ -3,6 +3,7 @@ package ru.mpbank.crm.view;
 import ru.mpbank.crm.domain.Contact;
 import ru.mpbank.crm.domain.Lead;
 import ru.mpbank.crm.domain.LeadSource;
+import ru.mpbank.crm.exception.CrmException;
 import ru.mpbank.crm.service.LeadService;
 
 import java.util.Optional;
@@ -86,7 +87,7 @@ public class LeadMenuView {
                 try {
                     Lead lead = leadService.createWithExistingContact(title, source, firstName, lastName, email, phone);
                     System.out.println("Лид создан: " + lead.getId() + ", статус " + lead.getStatus());
-                } catch (IllegalArgumentException e) {
+                } catch (CrmException e) {
                     System.out.println(e.getMessage());
                 }
                 return;
@@ -115,7 +116,7 @@ public class LeadMenuView {
                     try {
                         Lead lead = leadService.createWithExistingContact(title, source, firstName, lastName, email, phone);
                         System.out.println("Лид создан: " + lead.getId() + ", статус " + lead.getStatus());
-                    } catch (IllegalArgumentException e) {
+                    } catch (CrmException e) {
                         System.out.println(e.getMessage());
                     }
                     return;
@@ -126,7 +127,7 @@ public class LeadMenuView {
         try {
             Lead lead = leadService.createWithNewContact(title, source, firstName, lastName, email, phone);
             System.out.println("Лид создан: " + lead.getId() + ", статус " + lead.getStatus());
-        } catch (IllegalArgumentException e) {
+        } catch (CrmException e) {
             System.out.println(e.getMessage());
         }
     }

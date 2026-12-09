@@ -21,7 +21,7 @@ public class InMemoryContactRepository implements ContactRepository {
     @Override
     public Contact save(Contact contact) {
         String emailKey = ContactKeyNormalizer.normalizeEmail(contact.getEmail());
-        String phoneKey = ContactKeyNormalizer.normalizePhoneNumberOrNull(contact.getPhone());
+        String phoneKey = ContactKeyNormalizer.normalizePhoneNumber(contact.getPhone());
 
         Optional<Contact> existing = findDuplicate(contact.getEmail(), contact.getPhone());
         if (existing.isPresent()) {
@@ -36,7 +36,7 @@ public class InMemoryContactRepository implements ContactRepository {
     @Override
     public Optional<Contact> findDuplicate(String email, String phone) {
         String emailKey = ContactKeyNormalizer.normalizeEmail(email);
-        String phoneKey = ContactKeyNormalizer.normalizePhoneNumberOrNull(phone);
+        String phoneKey = ContactKeyNormalizer.normalizePhoneNumber(phone);
 
         Optional<Contact> byEmailOpt = findByKey(byEmail, emailKey);
         if (byEmailOpt.isPresent()) {
@@ -68,7 +68,7 @@ public class InMemoryContactRepository implements ContactRepository {
         }
 
         String newEmailKey = ContactKeyNormalizer.normalizeEmail(contact.getEmail());
-        String newPhoneKey = ContactKeyNormalizer.normalizePhoneNumberOrNull(contact.getPhone());
+        String newPhoneKey = ContactKeyNormalizer.normalizePhoneNumber(contact.getPhone());
 
         assertNotOwnedByOther(findByKey(byEmail, newEmailKey), contact.getId(), "Email");
         assertNotOwnedByOther(findByKey(byPhone, newPhoneKey), contact.getId(), "Телефон");
@@ -100,7 +100,7 @@ public class InMemoryContactRepository implements ContactRepository {
         if (emailKey != null) {
             byEmail.remove(emailKey);
         }
-        String phoneKey = ContactKeyNormalizer.normalizePhoneNumberOrNull(contact.getPhone());
+        String phoneKey = ContactKeyNormalizer.normalizePhoneNumber(contact.getPhone());
         if (phoneKey != null) {
             byPhone.remove(phoneKey);
         }

@@ -8,14 +8,15 @@ public final class ContactKeyNormalizer {
         if (rawEmail == null) {
             return null;
         }
-        String trimmed = rawEmail.trim();
+        String trimmed = rawEmail.trim().toLowerCase();
         if (trimmed.isEmpty()) {
             return null;
         }
+
         return trimmed;
     }
 
-    public static String normalizePhoneNumberOrNull(String rawPhoneNumber) {
+    public static String normalizePhoneNumber(String rawPhoneNumber) {
         if (rawPhoneNumber == null) {
             return null;
         }
@@ -28,9 +29,7 @@ public final class ContactKeyNormalizer {
         } else if (digits.length() == 10) {
             digits = "7" + digits;
         }
-        if (digits.length() != 11 || !digits.startsWith("7")) {
-            return null;
-        }
+
         return "+" + digits;
     }
 }

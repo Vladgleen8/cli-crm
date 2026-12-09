@@ -1,20 +1,25 @@
 package ru.mpbank.crm.exception;
+import java.util.List;
 
-public class ValidationException extends IllegalArgumentException {
-    public static final String FIELD_EMAIL_OR_PHONE = "email или телефон";
-    public static final String REASON_REQUIRED = "должен быть заполнен";
-    public static final String MSG_CONTACT_KEY_REQUIRED =
-            "Поле " + FIELD_EMAIL_OR_PHONE + ": " + REASON_REQUIRED;
+public class ValidationException extends CrmException {
+    private final List<String> reasons;
 
-    public ValidationException(String field, String reason) {
-        super("Поле " + field + ": " + reason);
+    public ValidationException(List<String> reasons) {
+        super("Валидация не пройдена: " + String.join("; ", reasons));
+        this.reasons = List.copyOf(reasons);
     }
 
-    public ValidationException(String message) {
-        super(message);
-    }
+    public List<String> reasons() { return reasons; }
 
     public static ValidationException contactKeyRequired() {
-        return new ValidationException(FIELD_EMAIL_OR_PHONE, REASON_REQUIRED);
+        return new ValidationException(List.of("email или телефон: должен быть заполнен"));
+    }
+
+    public static ValidationException emailFormatIncorrect() {
+        return new ValidationException(List.of("email не соответствует формату - отсутствует @"));
+    }
+
+    public static ValidationException phoneNumberFormatIncorrect() {
+        return new ValidationException(List.of("телефон не соответствует формату"));
     }
 }
