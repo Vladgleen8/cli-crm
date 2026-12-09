@@ -4,6 +4,7 @@ import ru.mpbank.crm.domain.Contact;
 import ru.mpbank.crm.domain.Lead;
 import ru.mpbank.crm.domain.LeadSource;
 import ru.mpbank.crm.domain.LeadStatus;
+import ru.mpbank.crm.exception.ValidationException;
 import ru.mpbank.crm.repository.ContactRepository;
 import ru.mpbank.crm.repository.LeadRepository;
 import ru.mpbank.crm.util.ContactKeyNormalizer;
@@ -34,6 +35,9 @@ public class LeadService {
         String effPhone = ContactKeyNormalizer.normalizePhoneNumberOrNull(phone);
         validateContactKeys(effEmail, effPhone);
         Optional<Contact> existing = contactRepository.findDuplicate(effEmail, effPhone);
+        if (existing.isEmpty()) {
+            throw new IllegalArgumentException("Контакт с таким email/телефон не найден");
+        }
 
         Lead lead = Lead.builder()
                 .id(UUID.randomUUID())
@@ -76,7 +80,7 @@ public class LeadService {
 
     private void validateContactKeys(String effEmail, String effPhone) {
         if (effEmail == null && effPhone == null) {
-            throw new IllegalArgumentException("email: должен быть заполнен, Телефон: должен быть заполнен");
+            throw ValidationException.contactKeyRequired();
         }
     }
 
