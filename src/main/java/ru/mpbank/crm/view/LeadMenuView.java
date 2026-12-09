@@ -18,8 +18,12 @@ public class LeadMenuView {
     }
 
     public void run() {
-        while (scanner.hasNextLine()) {
+        while (true) {
             printMenu();
+            if (!scanner.hasNextLine()) {
+                System.out.println("До свидания");
+                return;
+            }
             String line = scanner.nextLine().trim();
             if (line.isEmpty()) {
                 System.out.println("Введите номер пункта");
@@ -99,6 +103,10 @@ public class LeadMenuView {
                 String emailPart2 = c2.getEmail() == null ? "" : ", " + c2.getEmail();
                 System.out.println("Найден существующий контакт " + c2.getFirstName() + " " + c2.getLastName() + emailPart2
                         + " — связать лид с ним? [y/n, 0 — отмена]");
+                if (!scanner.hasNextLine()) {
+                    System.out.println("До свидания");
+                    return;
+                }
                 String ans2 = scanner.nextLine().trim();
                 if ("0".equals(ans2)) {
                     return;
