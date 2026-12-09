@@ -6,6 +6,7 @@ import ru.mpbank.crm.domain.Contact;
 import ru.mpbank.crm.domain.Lead;
 import ru.mpbank.crm.domain.LeadSource;
 import ru.mpbank.crm.domain.LeadStatus;
+import ru.mpbank.crm.exception.ValidationException;
 import ru.mpbank.crm.repository.InMemoryContactRepository;
 import ru.mpbank.crm.repository.InMemoryLeadRepository;
 
@@ -160,30 +161,30 @@ public class LeadServiceTest {
     }
 
     @Test
-    @DisplayName("createWithNewContact: без email и телефона -> IllegalArgumentException")
+    @DisplayName("createWithNewContact: без email и телефона -> ValidationException")
     void createWithNewContact_whenNoEmailAndNoPhone_thenIllegalArgumentException() {
         InMemoryContactRepository contactRepo = new InMemoryContactRepository();
         InMemoryLeadRepository leadRepo = new InMemoryLeadRepository();
         LeadService service = new LeadService(leadRepo, contactRepo);
 
         assertThatThrownBy(() -> service.createWithNewContact("Лид", LeadSource.WEBSITE, "A", "B", null, null))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("email: должен быть заполнен, Телефон: должен быть заполнен");
+                .isInstanceOf(ValidationException.class)
+                .hasMessage(ValidationException.MSG_CONTACT_KEY_REQUIRED);
 
         assertThat(contactRepo.findAll()).isEmpty();
         assertThat(leadRepo.findAll()).isEmpty();
     }
 
     @Test
-    @DisplayName("createWithExistingContact: без email и телефона -> IllegalArgumentException")
+    @DisplayName("createWithExistingContact: без email и телефона -> ValidationException")
     void createWithExistingContact_whenNoEmailAndNoPhone_thenIllegalArgumentException() {
         InMemoryContactRepository contactRepo = new InMemoryContactRepository();
         InMemoryLeadRepository leadRepo = new InMemoryLeadRepository();
         LeadService service = new LeadService(leadRepo, contactRepo);
 
         assertThatThrownBy(() -> service.createWithExistingContact("Лид", LeadSource.WEBSITE, "A", "B", null, null))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("email: должен быть заполнен, Телефон: должен быть заполнен");
+                .isInstanceOf(ValidationException.class)
+                .hasMessage(ValidationException.MSG_CONTACT_KEY_REQUIRED);
     }
 
     @Test
