@@ -102,7 +102,7 @@ public class LeadServiceTest {
         service.createWithNewContact("Лид 2", LeadSource.CALL, "Petr", "Petrov", "  PETR@EXAMPLE.COM  ", "   ");
 
         Contact contact = contactRepo.findAll().get(0);
-        assertThat(contact.getEmail()).isEqualTo("PETR@EXAMPLE.COM");
+        assertThat(contact.getEmail()).isEqualTo("PETR@EXAMPLE.COM".toLowerCase());
         assertThat(contact.getPhone()).isNull();
     }
 
@@ -162,14 +162,15 @@ public class LeadServiceTest {
 
     @Test
     @DisplayName("createWithNewContact: без email и телефона -> ValidationException")
-    void createWithNewContact_whenNoEmailAndNoPhone_thenIllegalArgumentException() {
+    void createWithNewContact_whenNoEmailAndNoPhone_thenValidationException() {
         InMemoryContactRepository contactRepo = new InMemoryContactRepository();
         InMemoryLeadRepository leadRepo = new InMemoryLeadRepository();
         LeadService service = new LeadService(leadRepo, contactRepo);
 
         assertThatThrownBy(() -> service.createWithNewContact("Лид", LeadSource.WEBSITE, "A", "B", null, null))
                 .isInstanceOf(ValidationException.class)
-                .hasMessage(ValidationException.MSG_CONTACT_KEY_REQUIRED);
+                .extracting(ex -> ((ValidationException) ex).reasons())
+                .isEqualTo(List.of("email или телефон: должен быть заполнен"));
 
         assertThat(contactRepo.findAll()).isEmpty();
         assertThat(leadRepo.findAll()).isEmpty();
@@ -177,14 +178,15 @@ public class LeadServiceTest {
 
     @Test
     @DisplayName("createWithExistingContact: без email и телефона -> ValidationException")
-    void createWithExistingContact_whenNoEmailAndNoPhone_thenIllegalArgumentException() {
+    void createWithExistingContact_whenNoEmailAndNoPhone_thenValidationException() {
         InMemoryContactRepository contactRepo = new InMemoryContactRepository();
         InMemoryLeadRepository leadRepo = new InMemoryLeadRepository();
         LeadService service = new LeadService(leadRepo, contactRepo);
 
         assertThatThrownBy(() -> service.createWithExistingContact("Лид", LeadSource.WEBSITE, "A", "B", null, null))
                 .isInstanceOf(ValidationException.class)
-                .hasMessage(ValidationException.MSG_CONTACT_KEY_REQUIRED);
+                .extracting(ex -> ((ValidationException) ex).reasons())
+                .isEqualTo(List.of("email или телефон: должен быть заполнен"));
     }
 
     @Test

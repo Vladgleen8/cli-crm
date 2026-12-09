@@ -32,11 +32,14 @@ public class LeadService {
                                           String firstName, String lastName,
                                           String email, String phone) {
         String effEmail = ContactKeyNormalizer.normalizeEmail(email);
-        String effPhone = ContactKeyNormalizer.normalizePhoneNumberOrNull(phone);
+        String effPhone = ContactKeyNormalizer.normalizePhoneNumber(phone);
+
+        validateEmail(effEmail);
+        validatePhoneNumber(effPhone);
         validateContactKeys(effEmail, effPhone);
         Optional<Contact> existing = contactRepository.findDuplicate(effEmail, effPhone);
         if (existing.isEmpty()) {
-            throw new IllegalArgumentException("Контакт с таким email/телефон не найден");
+            throw new ValidationException(List.of("Контакт с таким email/телефон не найден"));
         }
 
         Lead lead = Lead.builder()
@@ -54,7 +57,11 @@ public class LeadService {
                                      String firstName, String lastName,
                                      String email, String phone) {
         String effEmail = ContactKeyNormalizer.normalizeEmail(email);
-        String effPhone = ContactKeyNormalizer.normalizePhoneNumberOrNull(phone);
+        String effPhone = ContactKeyNormalizer.normalizePhoneNumber(phone);
+
+        validateEmail(effEmail);
+        validatePhoneNumber(effPhone);
+
         validateContactKeys(effEmail, effPhone);
 
         Contact contact = Contact.builder()
@@ -94,5 +101,17 @@ public class LeadService {
 
     public boolean delete(UUID id) {
         return leadRepository.deleteById(id);
+    }
+
+    public void validateEmail(String email) {
+        if (email != null && !email.contains("@")) {
+            throw ValidationException.emailFormatIncorrect();
+        }
+    }
+
+    public void validatePhoneNumber(String phone) {
+        if (phone != null && (phone.length() != 12 || phone.charAt(1) != '7')) {
+            throw ValidationException.phoneNumberFormatIncorrect();
+        }
     }
 }
