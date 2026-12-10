@@ -40,6 +40,7 @@ public class LeadMenuView {
                     case "3" -> listLeads();
                     case "4" -> deleteLead();
                     case "0" -> {
+                        System.out.println("До свидания");
                         return;
                     }
                     default -> {
@@ -52,7 +53,7 @@ public class LeadMenuView {
                 }
             }
         } catch (EofException e) {
-            e.printStackTrace();
+
         }
         System.out.println("До свидания");
     }
