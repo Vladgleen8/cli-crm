@@ -41,7 +41,7 @@ public class LeadServiceTest {
     }
 
     @Test
-    @DisplayName("findDuplicate: возвращает контакт при совпадении по email")
+    @DisplayName("findDuplicate: находит дубликат контакта при вводе email в другом регистре")
     void findDuplicate_whenEmailInAnotherRegistry_thenReturnsContact() {
         InMemoryContactRepository contactRepo = new InMemoryContactRepository();
         InMemoryLeadRepository leadRepo = new InMemoryLeadRepository();
