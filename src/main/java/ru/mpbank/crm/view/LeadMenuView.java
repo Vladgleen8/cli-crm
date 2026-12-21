@@ -4,6 +4,9 @@ import ru.mpbank.crm.domain.Contact;
 import ru.mpbank.crm.domain.Lead;
 import ru.mpbank.crm.domain.LeadSource;
 import ru.mpbank.crm.exception.CrmException;
+import ru.mpbank.crm.service.CreateLeadRequest;
+import ru.mpbank.crm.service.CreateLeadResult;
+import ru.mpbank.crm.service.DuplicateDecision;
 import ru.mpbank.crm.service.LeadService;
 
 import java.util.Optional;
@@ -77,66 +80,50 @@ public class LeadMenuView {
         String email = readNullableLine("Email контакта (можно пусто): ");
         String phone = readNullableLine("Телефон контакта (можно пусто): ");
 
-        Optional<Contact> contact = leadService.findDuplicate(email, phone);
-        if (contact.isPresent()) {
-            Contact c = contact.get();
-            String emailPart = c.getEmail() == null ? "" : ", " + c.getEmail();
-            System.out.println("Найден существующий контакт " + c.getFirstName() + " " + c.getLastName() + emailPart
-                    + " — связать лид с ним? [y/n, 0 — отмена]");
-            if (!scanner.hasNextLine()) {
-                throw new EofException();
+        CreateLeadRequest request = new CreateLeadRequest(
+                title, source, firstName, lastName, email, phone, null);
+
+        while (true) {
+            CreateLeadResult result;
+            try {
+                result = leadService.createLead(request);
+            } catch (CrmException e) {
+                System.out.println(e.getMessage());
+                return;
             }
 
-            String ans = scanner.nextLine().trim();
-            if ("0".equals(ans)) {
+            if (result instanceof CreateLeadResult.Created created) {
+                Lead lead = created.lead();
+                System.out.println("Лид создан: " + lead.getId() + ", статус " + lead.getStatus());
                 return;
             }
-            if (ans.equalsIgnoreCase("y")) {
-                try {
-                    Lead lead = leadService.createWithExistingContact(title, source, email, phone);
-                    System.out.println("Лид создан: " + lead.getId() + ", статус " + lead.getStatus());
-                } catch (CrmException e) {
-                    System.out.println(e.getMessage());
-                }
+            if (result instanceof CreateLeadResult.Cancelled) {
+                System.out.println("Создание лида отменено");
                 return;
             }
-            while (true) {
+            if (result instanceof CreateLeadResult.ValidationFailed validationFailed) {
+                System.out.println(String.join("; ", validationFailed.reasons()));
+                request = request.withContacts(
+                        readNullableLine("Email контакта (можно пусто): "),
+                        readNullableLine("Телефон контакта (можно пусто): "));
+                continue;
+            }
+
+            CreateLeadResult.DuplicateFound duplicate = (CreateLeadResult.DuplicateFound) result;
+            System.out.println(duplicate.prompt());
+            String answer = readAnswer();
+
+            if ("0".equals(answer)) {
+                request = request.withDecision(DuplicateDecision.CANCEL);
+            } else if (answer.equalsIgnoreCase("y")) {
+                request = request.withDecision(DuplicateDecision.LINK_EXISTING);
+            } else {
                 System.out.println("Это другой человек? Укажите другие email/телефон");
-                email = readNullableLine("Email контакта (можно пусто): ");
-                phone = readNullableLine("Телефон контакта (можно пусто): ");
-                contact = leadService.findDuplicate(email, phone);
-                if (contact.isEmpty()) {
-                    break;
-                }
-                Contact c2 = contact.get();
-                String emailPart2 = c2.getEmail() == null ? "" : ", " + c2.getEmail();
-                System.out.println("Найден существующий контакт " + c2.getFirstName() + " " + c2.getLastName() + emailPart2
-                        + " — связать лид с ним? [y/n, 0 — отмена]");
-                if (!scanner.hasNextLine()) {
-                    throw new EofException();
-                }
-
-                String ans2 = scanner.nextLine().trim();
-                if ("0".equals(ans2)) {
-                    return;
-                }
-                if (ans2.equalsIgnoreCase("y")) {
-                    try {
-                        Lead lead = leadService.createWithExistingContact(title, source, email, phone);
-                        System.out.println("Лид создан: " + lead.getId() + ", статус " + lead.getStatus());
-                    } catch (CrmException e) {
-                        System.out.println(e.getMessage());
-                    }
-                    return;
-                }
+                request = request.withContacts(
+                                readNullableLine("Email контакта (можно пусто): "),
+                                readNullableLine("Телефон контакта (можно пусто): "))
+                        .withDecision(DuplicateDecision.CREATE_NEW);
             }
-        }
-
-        try {
-            Lead lead = leadService.createWithNewContact(title, source, firstName, lastName, email, phone);
-            System.out.println("Лид создан: " + lead.getId() + ", статус " + lead.getStatus());
-        } catch (CrmException e) {
-            System.out.println(e.getMessage());
         }
     }
 
@@ -207,6 +194,13 @@ public class LeadMenuView {
             System.out.println("Это не похоже на UUID");
             return null;
         }
+    }
+
+    private String readAnswer() {
+        if (!scanner.hasNextLine()) {
+            throw new EofException();
+        }
+        return scanner.nextLine().trim();
     }
 
     private LeadSource readLeadSource() {
