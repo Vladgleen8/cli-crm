@@ -29,6 +29,43 @@ public class LeadService {
         return contactRepository.findDuplicate(email, phone);
     }
 
+    public CreateLeadResult createLead(CreateLeadRequest request) {
+        if (request.decision() == DuplicateDecision.CANCEL) {
+            return new CreateLeadResult.Cancelled();
+        }
+
+        try {
+            String effEmail = ContactKeyNormalizer.normalizeEmail(request.email());
+            String effPhone = ContactKeyNormalizer.normalizePhoneNumber(request.phone());
+
+            validateEmail(effEmail);
+            validatePhoneNumber(effPhone);
+            validateContactKeys(effEmail, effPhone);
+
+            Optional<Contact> duplicate = contactRepository.findDuplicate(effEmail, effPhone);
+            if (duplicate.isPresent() && request.decision() == null) {
+                return new CreateLeadResult.DuplicateFound(duplicatePrompt(duplicate.get()));
+            }
+
+            if (duplicate.isPresent() && request.decision() == DuplicateDecision.LINK_EXISTING) {
+                return new CreateLeadResult.Created(createWithExistingContact(
+                        request.title(), request.source(), request.email(), request.phone()));
+            }
+
+            return new CreateLeadResult.Created(createWithNewContact(
+                    request.title(), request.source(), request.firstName(), request.lastName(),
+                    request.email(), request.phone()));
+        } catch (ValidationException e) {
+            return new CreateLeadResult.ValidationFailed(e.reasons());
+        }
+    }
+
+    private String duplicatePrompt(Contact contact) {
+        String emailPart = contact.getEmail() == null ? "" : ", " + contact.getEmail();
+        return "Найден существующий контакт " + contact.getFirstName() + " " + contact.getLastName() + emailPart
+                + " — связать лид с ним? [y/n, 0 — отмена]";
+    }
+
     public Lead createWithExistingContact(String title, LeadSource source,
                                           String email, String phone) {
         String effEmail = ContactKeyNormalizer.normalizeEmail(email);
