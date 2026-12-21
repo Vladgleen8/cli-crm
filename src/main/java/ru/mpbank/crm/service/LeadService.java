@@ -43,11 +43,11 @@ public class LeadService {
             validateContactKeys(effEmail, effPhone);
 
             Optional<Contact> duplicate = contactRepository.findDuplicate(effEmail, effPhone);
-            if (duplicate.isPresent() && request.decision() == null) {
+            if (duplicate.isPresent() && request.decision() != DuplicateDecision.LINK_EXISTING) {
                 return new CreateLeadResult.DuplicateFound(duplicatePrompt(duplicate.get()));
             }
 
-            if (duplicate.isPresent() && request.decision() == DuplicateDecision.LINK_EXISTING) {
+            if (duplicate.isPresent()) {
                 return new CreateLeadResult.Created(createWithExistingContact(
                         request.title(), request.source(), request.email(), request.phone()));
             }
