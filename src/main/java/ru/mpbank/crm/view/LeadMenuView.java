@@ -53,7 +53,7 @@ public class LeadMenuView {
                 }
             }
         } catch (EofException e) {
-
+            // выброс исключения
         }
         System.out.println("До свидания");
     }
