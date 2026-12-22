@@ -6,12 +6,14 @@ import ru.mpbank.crm.domain.Contact;
 import ru.mpbank.crm.domain.Lead;
 import ru.mpbank.crm.domain.LeadSource;
 import ru.mpbank.crm.domain.LeadStatus;
+import ru.mpbank.crm.exception.ValidationException;
 import ru.mpbank.crm.repository.InMemoryContactRepository;
 import ru.mpbank.crm.repository.InMemoryLeadRepository;
 
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DisplayName("Тестирование LeadService.createLead")
 public class LeadServiceCreateLeadTest {
@@ -116,49 +118,46 @@ public class LeadServiceCreateLeadTest {
     }
 
     @Test
-    @DisplayName("createLead: пустые email и телефон возвращают ValidationFailed")
-    void createLead_whenNoContactKeys_thenReturnsValidationFailed() {
+    @DisplayName("createLead: пустые email и телефон -> ValidationException")
+    void createLead_whenNoContactKeys_thenThrowsValidationException() {
         InMemoryContactRepository contactRepo = new InMemoryContactRepository();
         InMemoryLeadRepository leadRepo = new InMemoryLeadRepository();
         LeadService service = new LeadService(leadRepo, contactRepo);
 
-        CreateLeadResult result = service.createLead(request(null, null, null));
-
-        assertThat(result).isInstanceOf(CreateLeadResult.ValidationFailed.class);
-        assertThat(((CreateLeadResult.ValidationFailed) result).reasons())
-                .containsExactly("email или телефон: должен быть заполнен");
+        assertThatThrownBy(() -> service.createLead(request(null, null, null)))
+                .isInstanceOf(ValidationException.class)
+                .extracting(ex -> ((ValidationException) ex).reasons())
+                .isEqualTo(java.util.List.of("email или телефон: должен быть заполнен"));
         assertThat(contactRepo.findAll()).isEmpty();
         assertThat(leadRepo.findAll()).isEmpty();
     }
 
     @Test
-    @DisplayName("createLead: некорректный email возвращает ValidationFailed")
-    void createLead_whenEmailInvalid_thenReturnsValidationFailed() {
+    @DisplayName("createLead: некорректный email -> ValidationException")
+    void createLead_whenEmailInvalid_thenThrowsValidationException() {
         InMemoryContactRepository contactRepo = new InMemoryContactRepository();
         InMemoryLeadRepository leadRepo = new InMemoryLeadRepository();
         LeadService service = new LeadService(leadRepo, contactRepo);
 
-        CreateLeadResult result = service.createLead(request(null, "invalid", null));
-
-        assertThat(result).isInstanceOf(CreateLeadResult.ValidationFailed.class);
-        assertThat(((CreateLeadResult.ValidationFailed) result).reasons())
-                .containsExactly("email не соответствует формату - отсутствует @");
+        assertThatThrownBy(() -> service.createLead(request(null, "invalid", null)))
+                .isInstanceOf(ValidationException.class)
+                .extracting(ex -> ((ValidationException) ex).reasons())
+                .isEqualTo(java.util.List.of("email не соответствует формату - отсутствует @"));
         assertThat(contactRepo.findAll()).isEmpty();
         assertThat(leadRepo.findAll()).isEmpty();
     }
 
     @Test
-    @DisplayName("createLead: некорректный телефон возвращает ValidationFailed")
-    void createLead_whenPhoneInvalid_thenReturnsValidationFailed() {
+    @DisplayName("createLead: некорректный телефон -> ValidationException")
+    void createLead_whenPhoneInvalid_thenThrowsValidationException() {
         InMemoryContactRepository contactRepo = new InMemoryContactRepository();
         InMemoryLeadRepository leadRepo = new InMemoryLeadRepository();
         LeadService service = new LeadService(leadRepo, contactRepo);
 
-        CreateLeadResult result = service.createLead(request(null, null, "+7999000"));
-
-        assertThat(result).isInstanceOf(CreateLeadResult.ValidationFailed.class);
-        assertThat(((CreateLeadResult.ValidationFailed) result).reasons())
-                .containsExactly("телефон не соответствует формату");
+        assertThatThrownBy(() -> service.createLead(request(null, null, "+7999000")))
+                .isInstanceOf(ValidationException.class)
+                .extracting(ex -> ((ValidationException) ex).reasons())
+                .isEqualTo(java.util.List.of("телефон не соответствует формату"));
         assertThat(contactRepo.findAll()).isEmpty();
         assertThat(leadRepo.findAll()).isEmpty();
     }

@@ -1,6 +1,7 @@
 package ru.mpbank.crm.repository;
 
 import ru.mpbank.crm.domain.Lead;
+import ru.mpbank.crm.exception.LeadNotFoundException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -32,13 +33,13 @@ public class InMemoryLeadRepository implements LeadRepository {
 
     @Override
     public boolean deleteById(UUID id) {
-        return storage.remove(id, storage.get(id));
+        return storage.remove(id) != null;
     }
 
     @Override
     public Lead update(Lead lead) {
         if (!storage.containsKey(lead.getId())) {
-            throw new IllegalArgumentException("Lead not found: " + lead.getId());
+            throw new LeadNotFoundException(lead.getId());
         }
         storage.put(lead.getId(), lead);
         return lead;
