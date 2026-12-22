@@ -5,6 +5,7 @@ import ru.mpbank.crm.domain.Lead;
 import ru.mpbank.crm.domain.LeadSource;
 import ru.mpbank.crm.domain.LeadStatus;
 import ru.mpbank.crm.exception.ContactNotFoundException;
+import ru.mpbank.crm.exception.LeadNotFoundException;
 import ru.mpbank.crm.exception.ValidationException;
 import ru.mpbank.crm.repository.ContactRepository;
 import ru.mpbank.crm.repository.LeadRepository;
@@ -25,39 +26,32 @@ public class LeadService {
         this.contactRepository = contactRepository;
     }
 
-    public Optional<Contact> findDuplicate(String email, String phone) {
-        return contactRepository.findDuplicate(email, phone);
-    }
-
     public CreateLeadResult createLead(CreateLeadRequest request) {
         if (request.decision() == DuplicateDecision.CANCEL) {
             return new CreateLeadResult.Cancelled();
         }
 
-        try {
-            String effEmail = ContactKeyNormalizer.normalizeEmail(request.email());
-            String effPhone = ContactKeyNormalizer.normalizePhoneNumber(request.phone());
+        String effEmail = ContactKeyNormalizer.normalizeEmail(request.email());
+        String effPhone = ContactKeyNormalizer.normalizePhoneNumber(request.phone());
 
-            validateEmail(effEmail);
-            validatePhoneNumber(effPhone);
-            validateContactKeys(effEmail, effPhone);
+        validateEmail(effEmail);
+        validatePhoneNumber(effPhone);
+        validateContactKeys(effEmail, effPhone);
 
-            Optional<Contact> duplicate = contactRepository.findDuplicate(effEmail, effPhone);
-            if (duplicate.isPresent() && request.decision() != DuplicateDecision.LINK_EXISTING) {
-                return new CreateLeadResult.DuplicateFound(duplicatePrompt(duplicate.get()));
-            }
-
-            if (duplicate.isPresent()) {
-                return new CreateLeadResult.Created(createWithExistingContact(
-                        request.title(), request.source(), request.email(), request.phone()));
-            }
-
-            return new CreateLeadResult.Created(createWithNewContact(
-                    request.title(), request.source(), request.firstName(), request.lastName(),
-                    request.email(), request.phone()));
-        } catch (ValidationException e) {
-            return new CreateLeadResult.ValidationFailed(e.reasons());
+        Optional<Contact> duplicate = contactRepository.findDuplicate(effEmail, effPhone);
+        if (duplicate.isPresent() && request.decision() != DuplicateDecision.LINK_EXISTING) {
+            return new CreateLeadResult.DuplicateFound(duplicatePrompt(duplicate.get()));
         }
+
+        if (duplicate.isPresent()) {
+            return new CreateLeadResult.Created(createWithExistingContact(
+                    request.title(), request.source(), request.email(), request.phone()));
+        }
+
+        return new CreateLeadResult.Created(createWithNewContact(
+                request.title(), request.source(), request.firstName(), request.lastName(),
+                request.email(), request.phone()));
+
     }
 
     private String duplicatePrompt(Contact contact) {
@@ -128,16 +122,18 @@ public class LeadService {
         }
     }
 
-    public Optional<Lead> findById(UUID id) {
-        return leadRepository.findById(id);
+    public Lead findById(UUID id) {
+        return leadRepository.findById(id).orElseThrow(() -> new LeadNotFoundException(id));
     }
 
     public List<Lead> findAll() {
         return leadRepository.findAll();
     }
 
-    public boolean delete(UUID id) {
-        return leadRepository.deleteById(id);
+    public void delete(UUID id) {
+        if (!leadRepository.deleteById(id)) {
+            throw new LeadNotFoundException(id);
+        }
     }
 
     public void validateEmail(String email) {

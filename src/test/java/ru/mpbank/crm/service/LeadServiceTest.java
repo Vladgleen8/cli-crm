@@ -6,12 +6,12 @@ import ru.mpbank.crm.domain.Contact;
 import ru.mpbank.crm.domain.Lead;
 import ru.mpbank.crm.domain.LeadSource;
 import ru.mpbank.crm.domain.LeadStatus;
+import ru.mpbank.crm.exception.LeadNotFoundException;
 import ru.mpbank.crm.exception.ValidationException;
 import ru.mpbank.crm.repository.InMemoryContactRepository;
 import ru.mpbank.crm.repository.InMemoryLeadRepository;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,9 +35,8 @@ public class LeadServiceTest {
                 .phone(null)
                 .build());
 
-        Optional<Contact> found = service.findDuplicate("test@example.com", null);
-        assertThat(found).isPresent();
-        assertThat(found.get().getId()).isEqualTo(saved.getId());
+        assertThat(contactRepo.findDuplicate("test@example.com", null)).isPresent()
+                .get().extracting(Contact::getId).isEqualTo(saved.getId());
     }
 
     @Test
@@ -55,9 +54,8 @@ public class LeadServiceTest {
                 .phone(null)
                 .build());
 
-        Optional<Contact> found = service.findDuplicate("Test@example.com", null);
-        assertThat(found).isPresent();
-        assertThat(found.get().getId()).isEqualTo(saved.getId());
+        assertThat(contactRepo.findDuplicate("Test@example.com", null)).isPresent()
+                .get().extracting(Contact::getId).isEqualTo(saved.getId());
     }
 
     @Test
@@ -75,9 +73,8 @@ public class LeadServiceTest {
                 .phone("+79990000001")
                 .build());
 
-        Optional<Contact> found = service.findDuplicate(null, "89990000001");
-        assertThat(found).isPresent();
-        assertThat(found.get().getId()).isEqualTo(saved.getId());
+        assertThat(contactRepo.findDuplicate(null, "89990000001")).isPresent()
+                .get().extracting(Contact::getId).isEqualTo(saved.getId());
     }
 
     @Test
@@ -87,8 +84,7 @@ public class LeadServiceTest {
         InMemoryLeadRepository leadRepo = new InMemoryLeadRepository();
         LeadService service = new LeadService(leadRepo, contactRepo);
 
-        Optional<Contact> found = service.findDuplicate("no@example.com", "+79990000002");
-        assertThat(found).isEmpty();
+        assertThat(contactRepo.findDuplicate("no@example.com", "+79990000002")).isEmpty();
     }
 
     @Test
@@ -159,25 +155,27 @@ public class LeadServiceTest {
         service.createWithNewContact("Лид A", LeadSource.REFERRAL, "A", "B", "a@ex.com", null);
         Lead lead = leadRepo.findAll().get(0);
 
-        Optional<Lead> found = service.findById(lead.getId());
-        assertThat(found).isPresent();
+        Lead found = service.findById(lead.getId());
+        assertThat(found.getId()).isEqualTo(lead.getId());
         assertThat(service.findAll()).hasSize(1);
 
-        boolean deleted = service.delete(lead.getId());
-        assertThat(deleted).isTrue();
+        service.delete(lead.getId());
         assertThat(service.findAll()).isEmpty();
-        assertThat(service.findById(lead.getId())).isEmpty();
+        assertThatThrownBy(() -> service.findById(lead.getId()))
+                .isInstanceOf(LeadNotFoundException.class);
     }
 
     @Test
-    @DisplayName("delete: отсутствующий id -> false")
-    void delete_whenNotFound_thenFalse() {
+    @DisplayName("delete: отсутствующий id -> LeadNotFoundException")
+    void delete_whenNotFound_thenThrows() {
         InMemoryContactRepository contactRepo = new InMemoryContactRepository();
         InMemoryLeadRepository leadRepo = new InMemoryLeadRepository();
         LeadService service = new LeadService(leadRepo, contactRepo);
 
-        boolean deleted = service.delete(UUID.randomUUID());
-        assertThat(deleted).isFalse();
+        UUID missing = UUID.randomUUID();
+        assertThatThrownBy(() -> service.delete(missing))
+                .isInstanceOf(LeadNotFoundException.class)
+                .hasMessage("Лид с ID " + missing + " не найден");
     }
 
     @Test
@@ -224,9 +222,8 @@ public class LeadServiceTest {
                 .phone("+79990000001")
                 .build());
 
-        Optional<Contact> duplicate = service.findDuplicate("dup@example.com", null);
-        assertThat(duplicate).isPresent();
-        assertThat(duplicate.get().getId()).isEqualTo(existing.getId());
+        assertThat(contactRepo.findDuplicate("dup@example.com", null)).isPresent()
+                .get().extracting(Contact::getId).isEqualTo(existing.getId());
 
         // отказ от привязки: создаём лид с другими ключами -> должен создаться новый контакт
         Lead lead = service.createWithNewContact("Новый лид", LeadSource.WEBSITE,
@@ -255,8 +252,7 @@ public class LeadServiceTest {
                 .phone("+79990000001")
                 .build());
 
-        Optional<Contact> duplicate = service.findDuplicate(null, "89990000001");
-        assertThat(duplicate).isPresent();
+        assertThat(contactRepo.findDuplicate(null, "89990000001")).isPresent();
 
         // отказ от привязки: другие ключи (другой email, телефон не указан)
         Lead lead = service.createWithNewContact("Лид другой", LeadSource.CALL,

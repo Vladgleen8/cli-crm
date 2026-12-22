@@ -2,7 +2,7 @@ package ru.mpbank.crm.repository;
 
 import ru.mpbank.crm.domain.Contact;
 import ru.mpbank.crm.exception.ContactNotFoundException;
-import ru.mpbank.crm.exception.DuplicateContactException;
+import ru.mpbank.crm.exception.DuplicateException;
 import ru.mpbank.crm.util.ContactKeyNormalizer;
 
 import java.util.ArrayList;
@@ -23,11 +23,6 @@ public class InMemoryContactRepository implements ContactRepository {
     public Contact save(Contact contact) {
         String emailKey = ContactKeyNormalizer.normalizeEmail(contact.getEmail());
         String phoneKey = ContactKeyNormalizer.normalizePhoneNumber(contact.getPhone());
-
-        Optional<Contact> existing = findDuplicate(contact.getEmail(), contact.getPhone());
-        if (existing.isPresent()) {
-            throw new DuplicateContactException("Такой контакт уже есть");
-        }
 
         storage.put(contact.getId(), contact);
         putIndexes(contact, emailKey, phoneKey);
@@ -110,7 +105,7 @@ public class InMemoryContactRepository implements ContactRepository {
     private void assertNotOwnedByOther(Optional<Contact> found, UUID currentId, String field) {
         found.ifPresent(c -> {
             if (!c.getId().equals(currentId)) {
-                throw new DuplicateContactException(
+                throw new DuplicateException(
                         field + " уже занят контактом " + c.getId());
             }
         });

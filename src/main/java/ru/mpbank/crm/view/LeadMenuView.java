@@ -4,12 +4,12 @@ import ru.mpbank.crm.domain.Contact;
 import ru.mpbank.crm.domain.Lead;
 import ru.mpbank.crm.domain.LeadSource;
 import ru.mpbank.crm.exception.CrmException;
+import ru.mpbank.crm.exception.LeadNotFoundException;
 import ru.mpbank.crm.service.CreateLeadRequest;
 import ru.mpbank.crm.service.CreateLeadResult;
 import ru.mpbank.crm.service.DuplicateDecision;
 import ru.mpbank.crm.service.LeadService;
 
-import java.util.Optional;
 import java.util.Scanner;
 import java.util.UUID;
 import java.util.List;
@@ -38,22 +38,27 @@ public class LeadMenuView {
                     System.out.println("Введите номер пункта");
                     continue;
                 }
-                switch (line) {
-                    case "1" -> createLead();
-                    case "2" -> findLeadById();
-                    case "3" -> listLeads();
-                    case "4" -> deleteLead();
-                    case "0" -> {
-                        System.out.println("До свидания");
-                        return;
-                    }
-                    default -> {
-                        if (isNumeric(line)) {
-                            System.out.println("Неизвестный пункт меню");
-                        } else {
-                            System.out.println("Введите номер пункта");
+
+                try {
+                    switch (line) {
+                        case "1" -> createLead();
+                        case "2" -> findLeadById();
+                        case "3" -> listLeads();
+                        case "4" -> deleteLead();
+                        case "0" -> {
+                            System.out.println("До свидания");
+                            return;
+                        }
+                        default -> {
+                            if (isNumeric(line)) {
+                                System.out.println("Неизвестный пункт меню");
+                            } else {
+                                System.out.println("Введите номер пункта");
+                            }
                         }
                     }
+                } catch (CrmException e) {
+                    System.out.println(e.getMessage());
                 }
             }
         } catch (EofException e) {
@@ -86,12 +91,12 @@ public class LeadMenuView {
 
         while (true) {
             CreateLeadResult result;
-            try {
-                result = leadService.createLead(request);
-            } catch (CrmException e) {
-                System.out.println(e.getMessage());
-                return;
-            }
+            result = leadService.createLead(request);
+//            try {
+//            } catch (CrmException e) {
+//                System.out.println(e.getMessage());
+//                return;
+//            }
 
             if (result instanceof CreateLeadResult.Created(Lead lead)) {
                 System.out.println("Лид создан: " + lead.getId() + ", статус " + lead.getStatus());
@@ -138,22 +143,23 @@ public class LeadMenuView {
         if (id == null) {
             return;
         }
-        Optional<Lead> found = leadService.findById(id);
-        if (found.isEmpty()) {
-            System.out.println("Лид с ID " + id + " не найден");
-            return;
+
+        try {
+            Lead lead = leadService.findById(id);
+            System.out.println("id: " + lead.getId());
+            System.out.println("title: " + lead.getTitle());
+            System.out.println("source: " + lead.getSource());
+            System.out.println("status: " + lead.getStatus());
+            if (lead.getContact() != null) {
+                Contact c = lead.getContact();
+                System.out.println("contact: " + c.getFirstName() + " " + c.getLastName() + ", "
+                        + (c.getEmail() == null ? "" : c.getEmail()) + ", "
+                        + (c.getPhone() == null ? "" : c.getPhone()));
+            }
+        } catch (LeadNotFoundException e) {
+            System.out.println(e.getMessage());
         }
-        Lead lead = found.get();
-        System.out.println("id: " + lead.getId());
-        System.out.println("title: " + lead.getTitle());
-        System.out.println("source: " + lead.getSource());
-        System.out.println("status: " + lead.getStatus());
-        if (lead.getContact() != null) {
-            Contact c = lead.getContact();
-            System.out.println("contact: " + c.getFirstName() + " " + c.getLastName() + ", "
-                    + (c.getEmail() == null ? "" : c.getEmail()) + ", "
-                    + (c.getPhone() == null ? "" : c.getPhone()));
-        }
+
     }
 
     private void listLeads() {
@@ -179,11 +185,11 @@ public class LeadMenuView {
         if (id == null) {
             return;
         }
-        boolean removed = leadService.delete(id);
-        if (removed) {
+        try {
+            leadService.delete(id);
             System.out.println("Лид " + id + " удалён");
-        } else {
-            System.out.println("Лид с ID " + id + " не найден");
+        } catch (LeadNotFoundException e) {
+            System.out.println(e.getMessage());
         }
     }
 

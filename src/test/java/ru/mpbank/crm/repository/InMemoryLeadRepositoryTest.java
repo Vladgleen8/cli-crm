@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import ru.mpbank.crm.domain.Lead;
 import ru.mpbank.crm.domain.LeadSource;
 import ru.mpbank.crm.domain.LeadStatus;
+import ru.mpbank.crm.exception.LeadNotFoundException;
 
 import java.time.Instant;
 import java.util.List;
@@ -200,7 +201,7 @@ class InMemoryLeadRepositoryTest {
         var updated = lead(id, "Заявка на кредит (обновлена)");
 
         assertThatThrownBy(() -> repo.update(updated))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Lead not found: " + id);
+                .isInstanceOf(LeadNotFoundException.class)
+                .hasMessage("Лид с ID " + id + " не найден");
     }
 }
