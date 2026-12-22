@@ -12,6 +12,7 @@ import ru.mpbank.crm.service.LeadService;
 import java.util.Optional;
 import java.util.Scanner;
 import java.util.UUID;
+import java.util.List;
 
 public class LeadMenuView {
     private final LeadService leadService;
@@ -56,7 +57,7 @@ public class LeadMenuView {
                 }
             }
         } catch (EofException e) {
-            // выброс исключения
+            System.out.println(e.getMessage());
         }
         System.out.println("До свидания");
     }
@@ -92,8 +93,7 @@ public class LeadMenuView {
                 return;
             }
 
-            if (result instanceof CreateLeadResult.Created created) {
-                Lead lead = created.lead();
+            if (result instanceof CreateLeadResult.Created(Lead lead)) {
                 System.out.println("Лид создан: " + lead.getId() + ", статус " + lead.getStatus());
                 return;
             }
@@ -101,8 +101,8 @@ public class LeadMenuView {
                 System.out.println("Создание лида отменено");
                 return;
             }
-            if (result instanceof CreateLeadResult.ValidationFailed validationFailed) {
-                System.out.println(String.join("; ", validationFailed.reasons()));
+            if (result instanceof CreateLeadResult.ValidationFailed(List<String> reasons)) {
+                System.out.println(String.join("; ", reasons));
                 request = request.withContacts(
                         readNullableLine("Email контакта (можно пусто): "),
                         readNullableLine("Телефон контакта (можно пусто): "));
